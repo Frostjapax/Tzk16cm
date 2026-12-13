@@ -1,4 +1,4 @@
-# TZK ADB v7 Solo (`tzk_adb_v1.sh`)
+# TZK ADB v7 (`tzk_adb_v1.sh`)
 
 Painel solo interativo em **Bash** voltado para diagnóstico, testes e ajustes via **ADB / shell / Termux** no Android, organizado com **20 opções (`01` a `20`)** — sem painel administrativo —, sistema dinâmico de idiomas (`i18n`), personalização visual com pré-visualização ao vivo e persistência automática.
 
