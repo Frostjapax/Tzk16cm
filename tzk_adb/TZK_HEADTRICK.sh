@@ -1458,7 +1458,7 @@ menu_principal_tzk() {
     done
 }
 
-TZK_VERSION="v11.2.0-headtrick"
+TZK_VERSION="v1.0.0"
 
 tzk_show_help() {
     cat <<EOF
