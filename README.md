@@ -1,9 +1,9 @@
 <div align="center">
 
-<img src="https://readme-typing-svg.demolab.com?font=Fira+Code&weight=700&size=34&pause=1000&color=A855F7&center=true&vCenter=true&width=750&lines=TZK+ADB+V11.2;HEADTRICK+EDITION;ANDROID+ADB+TOOLKIT" alt="TZK ADB V11.2" />
+<img src="https://readme-typing-svg.demolab.com?font=Fira+Code&weight=700&size=34&pause=1000&color=A855F7&center=true&vCenter=true&width=750&lines=TZK+ADB+V1.0;HEADTRICK+EDITION;ANDROID+ADB+TOOLKIT" alt="TZK ADB V1.0" />
 
 <p>
-<img src="https://img.shields.io/badge/VERSION-V11.2-A855F7?style=for-the-badge" />
+<img src="https://img.shields.io/badge/VERSION-V1.0-A855F7?style=for-the-badge" />
 <img src="https://img.shields.io/badge/PLATFORM-ANDROID-9333EA?style=for-the-badge" />
 <img src="https://img.shields.io/badge/ENVIRONMENT-TERMUX-7E22CE?style=for-the-badge" />
 </p>
@@ -14,7 +14,7 @@
 
 # Sobre o projeto
 
-O **TZK ADB V11.2 HEADTRICK** é um conjunto de ferramentas desenvolvido em Bash para o Termux, destinado a consultar informações do dispositivo Android, executar diagnósticos e oferecer acesso organizado a determinadas configurações e recursos compatíveis com ADB.
+O **TZK ADB V1.0 HEADTRICK** é um conjunto de ferramentas desenvolvido em Bash para o Termux, destinado a consultar informações do dispositivo Android, executar diagnósticos e oferecer acesso organizado a determinadas configurações e recursos compatíveis com ADB.
 
 O projeto reúne funções de diagnóstico, consulta de informações e gerenciamento de configurações Android em uma interface de terminal.
 
@@ -117,7 +117,7 @@ Revise as opções antes de utilizá-las e mantenha cópias de segurança das co
 
 ## Versão
 
-**TZK ADB V11.2.0-HEADTRICK**
+**TZK ADB V1.0.0**
 
 <div align="center">
 
