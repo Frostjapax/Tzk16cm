@@ -37,8 +37,8 @@ TZK_MOSTRAR_COMPAT="1"       # 1 | 0
 
 declare -A TZK_I18N_PT_BR=(
     ["TITLE_MAIN"]="TZK ADB — SUITE CLEAN"
-    ["PROMPT_MENU"]="Selecione [01-21]: "
-    ["ERR_INVALID"]="[!] Opção inválida. Digite um número de 01 a 21."
+    ["PROMPT_MENU"]="Selecione [01-22]: "
+    ["ERR_INVALID"]="[!] Opção inválida. Digite um número de 01 a 22."
     ["ERR_RANGE"]="[!] Opção inválida. Digite um número de %s."
     ["ERR_OPCAO"]="[!] Opção inválida."
     ["PRESS_ENTER"]="Pressione ENTER para voltar ao menu..."
@@ -73,14 +73,15 @@ declare -A TZK_I18N_PT_BR=(
     ["M17"]="Rede e IP"
     ["M18"]="Diagnóstico do Jogo"
     ["M19"]="Apagar Bugreport & Logs"
-    ["M20"]="Ajustes & Personalizar"
-    ["M21"]="Sair"
+    ["M20"]="HEADTRICK — Resposta e diagnóstico"
+    ["M21"]="Ajustes & Personalizar"
+    ["M22"]="Sair"
 )
 
 declare -A TZK_I18N_EN_US=(
     ["TITLE_MAIN"]="TZK ADB — CLEAN SUITE"
-    ["PROMPT_MENU"]="Select [01-21]: "
-    ["ERR_INVALID"]="[!] Invalid option. Enter 01 to 21."
+    ["PROMPT_MENU"]="Select [01-22]: "
+    ["ERR_INVALID"]="[!] Invalid option. Enter 01 to 22."
     ["ERR_RANGE"]="[!] Invalid option. Enter a number from %s."
     ["ERR_OPCAO"]="[!] Invalid option."
     ["PRESS_ENTER"]="Press ENTER to return..."
@@ -115,14 +116,15 @@ declare -A TZK_I18N_EN_US=(
     ["M17"]="Network & IP"
     ["M18"]="Game Diagnostics"
     ["M19"]="Wipe Bugreport & Logs"
-    ["M20"]="Settings & Customize"
-    ["M21"]="Exit"
+    ["M20"]="HEADTRICK — Response & diagnostics"
+    ["M21"]="Settings & Customize"
+    ["M22"]="Exit"
 )
 
 declare -A TZK_I18N_ES_ES=(
     ["TITLE_MAIN"]="TZK ADB — SUITE CLEAN"
-    ["PROMPT_MENU"]="Selecciona [01-21]: "
-    ["ERR_INVALID"]="[!] Opción inválida. Escribe del 01 al 21."
+    ["PROMPT_MENU"]="Selecciona [01-22]: "
+    ["ERR_INVALID"]="[!] Opción inválida. Escribe del 01 al 22."
     ["ERR_RANGE"]="[!] Opción inválida. Escribe un número de %s."
     ["ERR_OPCAO"]="[!] Opción inválida."
     ["PRESS_ENTER"]="Presiona ENTER para volver..."
@@ -157,8 +159,9 @@ declare -A TZK_I18N_ES_ES=(
     ["M17"]="Red e IP"
     ["M18"]="Diagnóstico Juego"
     ["M19"]="Borrar Bugreport & Logs"
-    ["M20"]="Ajustes & Personalizar"
-    ["M21"]="Salir"
+    ["M20"]="HEADTRICK — Respuesta y diagnóstico"
+    ["M21"]="Ajustes & Personalizar"
+    ["M22"]="Salir"
 )
 
 declare -A TZK_I18N_CUSTOM=()
@@ -929,10 +932,10 @@ rodar_m14_controle_ram() {
 rodar_m15_status_adb() {
     echo ""
     linha_borda "rounded" "$TZK_LARGURA_PAINEL"
-    printf "  %bPAREAMENTO AUTOMÁTICO ADB + LEITURA SILENCIOSA%b\n" "$COR_DESTAQUE" "$COR_RESET"
+    printf "  %bPAREAMENTO AUTOMÁTICO ADB%b\n" "$COR_DESTAQUE" "$COR_RESET"
     linha_borda "rounded" "$TZK_LARGURA_PAINEL"
-    printf "  %b[1]%b %bParear dispositivo automático + ler + limpar em silêncio%b\n" "$COR_DESTAQUE" "$COR_RESET" "$COR_LETRA_OP" "$COR_RESET"
-    printf "  %b[2]%b %bLer dispositivo + limpeza silenciosa (já pareado)%b\n" "$COR_DESTAQUE" "$COR_RESET" "$COR_LETRA_OP" "$COR_RESET"
+    printf "  %b[1]%b %bParear dispositivo automático%b\n" "$COR_DESTAQUE" "$COR_RESET" "$COR_LETRA_OP" "$COR_RESET"
+    printf "  %b[2]%b %bLer dispositivo + (já pareado)%b\n" "$COR_DESTAQUE" "$COR_RESET" "$COR_LETRA_OP" "$COR_RESET"
     printf "  %b[3]%b %bVer status completo do ADB e do aparelho%b\n" "$COR_DESTAQUE" "$COR_RESET" "$COR_LETRA_OP" "$COR_RESET"
     printf "  %b[0]%b %bVoltar%b\n" "$COR_DESTAQUE" "$COR_RESET" "$COR_LETRA_OP" "$COR_RESET"
     read -r -p "  Escolha [0-3]: " a_op
@@ -1164,10 +1167,150 @@ menu_personalizacao_interativo() {
     done
 }
 
-rodar_m20_ajustes_tzk() {
+
+# ==============================================================================
+# HEADTRICK — diagnóstico externo e ajustes reversíveis de interface
+# Observação: não altera a mira, não injeta código no jogo e não promete FPS/toque
+# que o hardware ou o firmware não ofereçam. Valores anteriores são preservados.
+# ==============================================================================
+TZK_HEADTRICK_STATE="${TZK_BACKUP_DIR}/headtrick_settings.tsv"
+TZK_HEADTRICK_LOG="${TZK_LOG_DIR}/headtrick.log"
+
+tzk_headtrick_log() {
+    printf '[%s] [%s] %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$1" "$2" >> "$TZK_HEADTRICK_LOG" 2>/dev/null || true
+}
+
+tzk_headtrick_ler() {
+    local ns="$1" key="$2" value
+    value="$(tzk_run_cmd_out "settings get ${ns} ${key}" 2>/dev/null | tr -d '\r')"
+    [[ -z "$value" ]] && value="null"
+    printf '%s' "$value"
+}
+
+tzk_headtrick_diagnostico() {
+    local fps=""
     echo ""
     linha_borda "rounded" "$TZK_LARGURA_PAINEL"
-    printf "  %b%s%b\n" "$COR_DESTAQUE" "$(tr_msg "M20")" "$COR_RESET"
+    printf "  %bHEADTRICK — DIAGNÓSTICO DO DISPOSITIVO%b\n" "$COR_DESTAQUE" "$COR_RESET"
+    linha_borda "rounded" "$TZK_LARGURA_PAINEL"
+    printf "  Modelo:       %s\n" "$(tzk_run_cmd_out 'getprop ro.product.model' || echo N/D)"
+    printf "  Android:      %s (SDK %s)\n" "$(tzk_run_cmd_out 'getprop ro.build.version.release' || echo N/D)" "$(tzk_run_cmd_out 'getprop ro.build.version.sdk' || echo N/D)"
+    printf "  Resolução:    %s\n" "$(tzk_run_cmd_out 'wm size' | tail -n 1)"
+    printf "  Densidade:    %s\n" "$(tzk_run_cmd_out 'wm density' | tail -n 1)"
+    printf "  Tela/FPS:     %s\n" "$(tzk_run_cmd_out 'dumpsys display | grep -iE "active mode|refresh rate|fps" | head -n 3' | tr '\n' ' ')"
+    printf "  Toque/Input:  %s\n" "$(tzk_run_cmd_out 'dumpsys input | grep -iE "device name|touch|sources" | head -n 4' | tr '\n' ' ')"
+    printf "  Long press:   %s ms\n" "$(tzk_headtrick_ler secure long_press_timeout)"
+    printf "  Animação:     janela=%s transição=%s animador=%s\n" \
+        "$(tzk_headtrick_ler global window_animation_scale)" \
+        "$(tzk_headtrick_ler global transition_animation_scale)" \
+        "$(tzk_headtrick_ler global animator_duration_scale)"
+    echo ""
+    echo "  Nota: o Android não oferece um comando ADB universal para aumentar a"
+    echo "  taxa física de amostragem do touchscreen. O painel apenas informa o que"
+    echo "  o sistema expõe; propriedades touch.* arbitrárias não são calibração real."
+    tzk_headtrick_log "DIAGNOSTICO" "Leitura de display/input concluída."
+}
+
+tzk_headtrick_salvar_estado() {
+    local ns key value
+    : > "$TZK_HEADTRICK_STATE" || return 1
+    while IFS='|' read -r ns key; do
+        value="$(tzk_headtrick_ler "$ns" "$key")"
+        printf '%s|%s|%s\n' "$ns" "$key" "$value" >> "$TZK_HEADTRICK_STATE"
+    done <<'EOF'
+secure|long_press_timeout
+global|window_animation_scale
+global|transition_animation_scale
+global|animator_duration_scale
+EOF
+    chmod 600 "$TZK_HEADTRICK_STATE" 2>/dev/null || true
+}
+
+tzk_headtrick_aplicar() {
+    tzk_exigir_pareamento_adb || return 1
+    if [[ -s "$TZK_HEADTRICK_STATE" ]]; then
+        if ! tzk_confirmar "Já existe um estado salvo. Sobrescrever o backup original?"; then
+            echo "  [i] Operação cancelada; backup preservado."
+            return 0
+        fi
+    fi
+    tzk_headtrick_salvar_estado || {
+        echo "  [!] Não foi possível salvar os valores atuais. Nada foi alterado."
+        return 1
+    }
+
+    echo ""
+    linha_borda "rounded" "$TZK_LARGURA_PAINEL"
+    printf "  %bHEADTRICK — PERFIL CONSERVADOR%b\n" "$COR_DESTAQUE" "$COR_RESET"
+    linha_borda "rounded" "$TZK_LARGURA_PAINEL"
+    echo "  O perfil reduz animações do sistema e ajusta o tempo de pressão longa."
+    echo "  Não força rotação, DPI, frequência do painel nem parâmetros de mira."
+    tzk_confirmar "Aplicar os ajustes reversíveis agora?" || {
+        echo "  [i] Cancelado. O backup foi mantido para referência."
+        return 0
+    }
+
+    local ok=0 total=4
+    tzk_run_cmd_checked "settings put secure long_press_timeout 350" && ((ok+=1))
+    tzk_run_cmd_checked "settings put global window_animation_scale 0.5" && ((ok+=1))
+    tzk_run_cmd_checked "settings put global transition_animation_scale 0.5" && ((ok+=1))
+    tzk_run_cmd_checked "settings put global animator_duration_scale 0.5" && ((ok+=1))
+    tzk_compat_badge "$ok" "$total"
+    tzk_headtrick_log "APLICADO" "Ajustes suportados enviados; $ok/$total comandos aceitos."
+    echo "  [i] Resultado visual e resposta variam conforme Android e fabricante."
+}
+
+tzk_headtrick_restaurar() {
+    tzk_exigir_pareamento_adb || return 1
+    if [[ ! -s "$TZK_HEADTRICK_STATE" ]]; then
+        echo "  [!] Backup HEADTRICK não encontrado. Aplique o perfil primeiro."
+        return 1
+    fi
+    tzk_confirmar "Restaurar exatamente os valores registrados antes da aplicação?" || return 0
+
+    local ns key value ok=0 total=0
+    while IFS='|' read -r ns key value; do
+        [[ -z "$ns" || -z "$key" ]] && continue
+        ((total+=1))
+        if [[ "$value" == "null" || -z "$value" ]]; then
+            # null significa que a chave não tinha valor definido antes.
+            tzk_run_cmd_checked "settings delete ${ns} ${key}" && ((ok+=1))
+        else
+            tzk_run_cmd_checked "settings put ${ns} ${key} ${value}" && ((ok+=1))
+        fi
+    done < "$TZK_HEADTRICK_STATE"
+    tzk_compat_badge "$ok" "$total"
+    tzk_headtrick_log "RESTAURADO" "$ok/$total valores restaurados."
+}
+
+rodar_m20_headtrick() {
+    while true; do
+        echo ""
+        linha_borda "rounded" "$TZK_LARGURA_PAINEL"
+        printf "  %bHEADTRICK — RESPOSTA, LEITURA E CALIBRAÇÃO%b\n" "$COR_DESTAQUE" "$COR_RESET"
+        linha_borda "rounded" "$TZK_LARGURA_PAINEL"
+        echo "  [1] Diagnóstico de tela, FPS exposto e entrada de toque"
+        echo "  [2] Aplicar perfil conservador e reversível"
+        echo "  [3] Restaurar valores anteriores"
+        echo "  [0] Voltar ao menu principal"
+        read -r -p "  Escolha [0-3]: " h_op
+        case "$h_op" in
+            1) tzk_exigir_pareamento_adb && tzk_headtrick_diagnostico ;;
+            2) tzk_headtrick_aplicar ;;
+            3) tzk_headtrick_restaurar ;;
+            0) return 0 ;;
+            *) echo "  [!] Opção inválida." ;;
+        esac
+        echo ""
+        read -r -p "  Pressione ENTER para continuar..." _
+    done
+}
+
+
+rodar_m21_ajustes_tzk() {
+    echo ""
+    linha_borda "rounded" "$TZK_LARGURA_PAINEL"
+    printf "  %b%s%b\n" "$COR_DESTAQUE" "$(tr_msg "M21")" "$COR_RESET"
     linha_borda "rounded" "$TZK_LARGURA_PAINEL"
     printf "  %b[1]%b %bFazer backup (exige ADB pareado)%b\n" "$COR_DESTAQUE" "$COR_RESET" "$COR_LETRA_OP" "$COR_RESET"
     printf "  %b[2]%b %bRestaurar último backup (exige ADB pareado)%b\n" "$COR_DESTAQUE" "$COR_RESET" "$COR_LETRA_OP" "$COR_RESET"
@@ -1222,7 +1365,7 @@ rodar_m20_ajustes_tzk() {
         3)
             tzk_exigir_pareamento_adb || return 1
             tzk_confirmar "Aplicar o pacote global? Altera animações, timeout de tela, caches e reseta estatísticas de bateria. Sem restauração automática." || { echo "  [i] Cancelado. Nada foi aplicado."; return 0; }
-            tzk_run_batch "$(tr_msg "M20")" "${TZK_CODIGOS_GLOBAIS[@]}"
+            tzk_run_batch "Pacote global" "${TZK_CODIGOS_GLOBAIS[@]}"
             ;;
         4) menu_idiomas_interativo ;;
         5) menu_personalizacao_interativo ;;
@@ -1231,7 +1374,7 @@ rodar_m20_ajustes_tzk() {
     esac
 }
 
-rodar_m21_sair() {
+rodar_m22_sair() {
     tr_msg "EXIT_MSG"; echo ""
     tzk_log "SAIR" "Encerrado"
     exit 0
@@ -1277,6 +1420,7 @@ menu_principal_tzk() {
 
         printf "  %b▸ CONFIGURAÇÃO%b\n" "$COR_SECAO" "$COR_RESET"
         printf "  %b[20]%b %b%-26s%b %b[21]%b %b%s%b\n" "$COR_DESTAQUE" "$COR_RESET" "$COR_LETRA_OP" "$(tr_msg "M20")" "$COR_RESET" "$COR_DESTAQUE" "$COR_RESET" "$COR_LETRA_OP" "$(tr_msg "M21")" "$COR_RESET"
+        printf "  %b[22]%b %b%s%b\n" "$COR_DESTAQUE" "$COR_RESET" "$COR_LETRA_OP" "$(tr_msg "M22")" "$COR_RESET"
 
         linha_borda "$TZK_BORDA_ESTILO" "$TZK_LARGURA_PAINEL"
         printf "%b" "$COR_LETRA_OP"
@@ -1303,8 +1447,9 @@ menu_principal_tzk() {
             17)    tzk_exigir_pareamento_adb && rodar_m17_rede_ip ;;
             18)    tzk_exigir_pareamento_adb && rodar_m18_diagnostico_jogo ;;
             19)    tzk_exigir_pareamento_adb && rodar_m19_limpar_bugreport_logs ;;
-            20)    rodar_m20_ajustes_tzk ;;
-            21)    rodar_m21_sair ;;
+            20)    rodar_m20_headtrick ;;
+            21)    rodar_m21_ajustes_tzk ;;
+            22)    rodar_m22_sair ;;
             *)     echo "$(tr_msg "ERR_INVALID")" ;;
         esac
 
@@ -1313,7 +1458,7 @@ menu_principal_tzk() {
     done
 }
 
-TZK_VERSION="v11.1.0-auditada"
+TZK_VERSION="v11.2.0-headtrick"
 
 tzk_show_help() {
     cat <<EOF
