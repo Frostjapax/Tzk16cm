@@ -180,11 +180,6 @@ export TZK_ALLOW_SYSTEM_MODS
   exit 1
 }
 
-if tzk_notify_status on; then
-  NOTIFY_ACTIVE=1
-else
-  echo "[INFO] Notificacoes indisponiveis; instale e configure o Termux:API para exibi-las."
-fi
 
 set +e
 export TZK_AUTH_OK=1

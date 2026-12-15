@@ -19,6 +19,8 @@ fi
 
 HOME="${HOME:-/tmp}"
 TZK_HOME="${HOME}/TZK-ADB"
+TZK_HEADTRICK_APPLIED=0
+TZK_HEADTRICK_STATUS="off"
 TZK_BACKUP_DIR="${TZK_HOME}/backups"
 TZK_LOG_DIR="${TZK_HOME}/logs"
 TZK_LANG_DIR="${TZK_HOME}/locales"
@@ -1480,12 +1482,14 @@ tzk_headtrick_aplicar() {
         return 0
     }
 
+    TZK_HEADTRICK_APPLIED=0
     local ok=0 total=4
     tzk_run_cmd_checked "settings put secure long_press_timeout 350" && ((ok+=1))
     tzk_run_cmd_checked "settings put global window_animation_scale 0.5" && ((ok+=1))
     tzk_run_cmd_checked "settings put global transition_animation_scale 0.5" && ((ok+=1))
     tzk_run_cmd_checked "settings put global animator_duration_scale 0.5" && ((ok+=1))
     tzk_compat_badge "$ok" "$total"
+    if (( ok == total )); then TZK_HEADTRICK_APPLIED=1; fi
     tzk_headtrick_log "APLICADO" "Ajustes suportados enviados; $ok/$total comandos aceitos."
     echo "  [i] Resultado visual e resposta variam conforme Android e fabricante."
 }
@@ -1513,6 +1517,90 @@ tzk_headtrick_restaurar() {
     tzk_headtrick_log "RESTAURADO" "$ok/$total valores restaurados."
 }
 
+
+tzk_notificacao_configurar() {
+    local escolha="" saida="" rc=1
+
+    echo ""
+    echo "=========================================="
+    echo " TZK ADB - NOTIFICACOES"
+    echo "=========================================="
+    echo "Permitir notificacoes do Headtrick?"
+    echo ""
+    echo "[1] Sim"
+    echo "[2] Nao"
+    read -r -p "Selecione: " escolha || return 0
+
+    case "$escolha" in
+        1)
+            echo "[INFO] Abrindo configuracoes de notificacoes..."
+
+            if command -v am >/dev/null 2>&1; then
+                am start \
+                    -a android.settings.APP_NOTIFICATION_SETTINGS \
+                    --es android.provider.extra.APP_PACKAGE com.termux.api \
+                    >/dev/null 2>&1 ||
+                am start \
+                    -a android.settings.APPLICATION_DETAILS_SETTINGS \
+                    -d package:com.termux.api \
+                    >/dev/null 2>&1 ||
+                am start \
+                    -a android.settings.APPLICATION_DETAILS_SETTINGS \
+                    -d package:com.termux \
+                    >/dev/null 2>&1 || true
+            fi
+
+            echo "[INFO] Habilite as notificacoes e volte ao Termux."
+            read -r -p "Pressione ENTER depois de voltar..." _ || return 0
+
+            if ! command -v termux-notification >/dev/null 2>&1; then
+                TZK_HEADTRICK_STATUS="off"
+                echo "[ERRO] Termux:API nao esta disponivel."
+                return 1
+            fi
+
+            saida="$(termux-notification \
+                --id 27427 \
+                --title "TZK ADB" \
+                --content "headtrick: on" \
+                --ongoing 2>&1)"
+            rc=$?
+
+            if (( rc == 0 )); then
+                TZK_HEADTRICK_STATUS="on"
+                echo "[OK] Notificacao enviada."
+            else
+                TZK_HEADTRICK_STATUS="off"
+                echo "[ERRO] Falha ao enviar notificacao."
+                [[ -n "$saida" ]] && printf '%s\n' "$saida"
+            fi
+            ;;
+        2)
+            TZK_HEADTRICK_STATUS="off"
+            echo "[INFO] Notificacoes desativadas."
+            ;;
+        *)
+            echo "[INFO] Opcao invalida."
+            ;;
+    esac
+}
+
+tzk_touch_a_hz() {
+    local info rate
+    info="$(tzk_run_cmd_out 'dumpsys input' 2>/dev/null || true)"
+
+    rate="$(printf '%s\n' "$info" |
+        grep -iE 'sampling.?rate|sample.?rate|touch.*hz' |
+        grep -ioE '[0-9]+([.][0-9]+)?[[:space:]]*Hz' |
+        head -n 1 || true)"
+
+    if [[ -n "$rate" ]]; then
+        printf '%s' "$rate"
+    else
+        printf 'N/D'
+    fi
+}
+
 rodar_m20_headtrick() {
     while true; do
         echo ""
@@ -1526,7 +1614,7 @@ rodar_m20_headtrick() {
         read -r -p "  Escolha [0-3]: " h_op
         case "$h_op" in
             1) tzk_exigir_pareamento_adb && tzk_headtrick_diagnostico ;;
-            2) tzk_headtrick_aplicar ;;
+             2) TZK_HEADTRICK_APPLIED=0; tzk_headtrick_aplicar; rc=$?; if (( rc == 0 && TZK_HEADTRICK_APPLIED == 1 )); then tzk_notificacao_configurar; fi ;;
             3) tzk_headtrick_restaurar ;;
             0) return 0 ;;
             *) echo "  [!] Opção inválida." ;;
@@ -1770,8 +1858,10 @@ tzk_status_adb_curto() {
     fi
 }
 
+
 menu_principal_tzk() {
     carregar_preferencias
+
     aplicar_paleta_visual
 
     while true; do
@@ -1782,6 +1872,8 @@ menu_principal_tzk() {
             printf "  %b%s%b  •  %b  •  %b%s%b\n" \
                 "$COR_LETRA_OP" "$TZK_MODELO" "$COR_RESET" "$(tzk_status_adb_curto)" "$COR_DESTAQUE" "$TZK_ACCENT_ID" "$COR_RESET"
         fi
+        printf "  headtrick: %s\n" "$TZK_HEADTRICK_STATUS"
+        printf "  touch a: %s\n" "$(tzk_touch_a_hz)"
         linha_borda "$TZK_BORDA_ESTILO" "$TZK_LARGURA_PAINEL"
 
         printf "  %b▸ FPS & GRÁFICOS%b\n" "$COR_SECAO" "$COR_RESET"
