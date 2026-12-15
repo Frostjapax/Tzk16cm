@@ -339,8 +339,8 @@ tzk_modificacoes_permitidas() {
     if [[ "${TZK_ALLOW_SYSTEM_MODS:-0}" == "1" ]]; then
         return 0
     fi
-    printf "\\n  [BLOQUEADO] Esta sessao esta em modo somente leitura.\\n"
-    printf "  Autorize modificacoes ao iniciar uma nova sessao para executar esta acao.\\n"
+    printf "\n  [BLOQUEADO] Esta sessao esta em modo somente leitura.\n"
+    printf "  Autorize modificacoes ao iniciar uma nova sessao para executar esta acao.\n"
     return 1
 }
 

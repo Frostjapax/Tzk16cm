@@ -116,7 +116,7 @@ adb() {
     case "$cmd" in
       getprop*|dumpsys*|wm\ size|wm\ density|settings\ get*|\
       pm\ list*|cmd\ package\ list*|df*|free*|cat\ *|ls*|\
-      ps*|top*|logcat\ -d*)
+      ps*|top*|logcat\ -d*|getevent\ -lp*)
         command adb shell "$@"
         return $?
         ;;
