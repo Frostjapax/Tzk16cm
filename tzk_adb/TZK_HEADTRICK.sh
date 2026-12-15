@@ -64,7 +64,7 @@ declare -A TZK_I18N_PT_BR=(
     ["M08"]="Sensibilidade X e Y"
     ["M09"]="Dragsmith na Tela"
     ["M10"]="Toque 240Hz"
-    ["M11"]="Motor PPI Guru"
+    ["M11"]="Configurar Retinal"
     ["M12"]="Resolução (Top 5)"
     ["M13"]="Segredinho BBS"
     ["M14"]="Controle de RAM"
@@ -107,7 +107,7 @@ declare -A TZK_I18N_EN_US=(
     ["M08"]="X/Y Sensitivity"
     ["M09"]="Display Dragsmith"
     ["M10"]="240Hz Touch"
-    ["M11"]="PPI Guru Engine"
+    ["M11"]="Retinal Setup"
     ["M12"]="Resolution (Top 5)"
     ["M13"]="Segredinho BBS"
     ["M14"]="RAM Control"
@@ -150,7 +150,7 @@ declare -A TZK_I18N_ES_ES=(
     ["M08"]="Sensibilidad X/Y"
     ["M09"]="Dragsmith Pantalla"
     ["M10"]="Toque 240Hz"
-    ["M11"]="Motor PPI Guru"
+    ["M11"]="Configurar Retinal"
     ["M12"]="Resolución (Top 5)"
     ["M13"]="Segredinho BBS"
     ["M14"]="Control de RAM"
@@ -822,18 +822,194 @@ rodar_m10_toque_240hz() {
     tzk_run_batch "$(tr_msg "M10")" "${cmds[@]}"
 }
 
-rodar_m11_motor_ppi_guru() {
-    local TZK_MOSTRAR_SAIDA=1
-    tzk_aviso_efeito
-    local cmds=(
-        "wm size" "wm density" "dumpsys display | grep -i density" "dumpsys display | grep -i size"
-        "settings get secure display_density_forced" "settings get system font_scale"
-        "setprop persist.tzk.ppi.keep_native 1" "setprop persist.tzk.ppi.keep_dpi 1" "setprop persist.sys.ui.hw 1"
-        "setprop debug.hwui.renderer skiagl" "setprop debug.hwui.use_buffer_age true" "setprop debug.hwui.skip_empty_damage true"
-        "setprop debug.hwui.overdraw false" "setprop debug.sf.hw 1" "setprop debug.sf.latch_unsignaled 1"
-        "cmd game mode performance com.dts.freefireth" "cmd game mode performance com.dts.freefiremax"
-    )
-    tzk_run_batch "$(tr_msg "M11")" "${cmds[@]}"
+rodar_m11_configurar_retinal() {
+    tzk_exigir_pareamento_adb || return 1
+
+    local ativar=""
+    local fov=""
+    local eixo_x=""
+    local eixo_y=""
+    local hz=""
+    local dns=""
+    local resolucao=""
+    local densidade=""
+    local refresh=""
+    local touch_axes=""
+    local input_info=""
+    local modelo=""
+    local profile=""
+    local temp=""
+    local refresh120="NAO_CONFIRMADO"
+
+    echo ""
+    linha_borda "$TZK_BORDA_ESTILO" "$TZK_LARGURA_PAINEL"
+    printf "  %bCONFIGURAR RETINAL%b
+" "$COR_DESTAQUE" "$COR_RESET"
+    linha_borda "$TZK_BORDA_ESTILO" "$TZK_LARGURA_PAINEL"
+
+    read -r -p "  Deseja ativar Retinal? [s/N]: " ativar
+    [[ "$ativar" =~ ^[Ss]$ ]] || {
+        echo "  [i] Operação cancelada."
+        return 0
+    }
+
+    read -r -p "  Digite o valor do AimFOV [1-100]: " fov
+
+    if [[ ! "$fov" =~ ^[0-9]{1,3}$ ]] ||
+       (( 10#$fov < 1 || 10#$fov > 100 )); then
+        echo "  [ERRO] AimFOV deve estar entre 1 e 100."
+        return 1
+    fi
+
+    read -r -p "  Digite o valor de X: " eixo_x
+    read -r -p "  Digite o valor de Y: " eixo_y
+
+    for valor in "$eixo_x" "$eixo_y"; do
+        if [[ ! "$valor" =~ ^-?[0-9]+([.][0-9]+)?$ ]]; then
+            echo "  [ERRO] X e Y devem ser valores numéricos."
+            return 1
+        fi
+    done
+
+    read -r -p "  Velocidade da tela a 120Hz? [s/N]: " hz
+    read -r -p "  Deseja injetar precision via DNS? [s/N]: " dns
+
+    echo ""
+    echo "  [1/3] Lendo informações públicas do dispositivo..."
+
+    modelo="$(tzk_run_cmd_out 'getprop ro.product.model' || true)"
+    resolucao="$(tzk_run_cmd_out 'wm size' || true)"
+    densidade="$(tzk_run_cmd_out 'wm density' || true)"
+    refresh="$(tzk_run_cmd_out 'dumpsys display | grep -iE "refreshRate|refresh rate|supportedModes|activeMode" | head -n 20' || true)"
+    touch_axes="$(tzk_run_cmd_out 'getevent -lp 2>/dev/null | grep -iE "ABS_MT_POSITION_X|ABS_MT_POSITION_Y|ABS_X|ABS_Y" | head -n 20' || true)"
+    input_info="$(tzk_run_cmd_out 'dumpsys input | grep -iE "device name|touch|sources" | head -n 12' || true)"
+
+    echo "  [2/3] Analisando características disponíveis..."
+
+    if printf '%s
+' "$refresh" |
+       grep -Eqi '(^|[^0-9])(119([.][0-9]+)?|120([.][0-9]+)?)([^0-9]|$)'; then
+        refresh120="SIM"
+    fi
+
+    local largura=""
+    local altura=""
+    local dpi=""
+
+    largura="$(printf '%s
+' "$resolucao" |
+        grep -oE '[0-9]{3,5}x[0-9]{3,5}' |
+        tail -n 1 | cut -d x -f 1 || true)"
+
+    altura="$(printf '%s
+' "$resolucao" |
+        grep -oE '[0-9]{3,5}x[0-9]{3,5}' |
+        tail -n 1 | cut -d x -f 2 || true)"
+
+    dpi="$(printf '%s
+' "$densidade" |
+        grep -oE '[0-9]{2,4}' | tail -n 1 || true)"
+
+    echo ""
+    echo "  ===== ANÁLISE RETINAL ====="
+    printf "  Modelo: %s
+" "${modelo:-indisponível}"
+    printf "  Resolução: %s
+" "${largura:-?}x${altura:-?}"
+    printf "  Densidade: %s DPI
+" "${dpi:-indisponível}"
+
+    if [[ -n "$touch_axes" || -n "$input_info" ]]; then
+        echo "  Touchscreen: informações disponíveis"
+    else
+        echo "  Touchscreen: leitura limitada pelo Android"
+    fi
+
+    if [[ "$refresh120" == "SIM" ]]; then
+        echo "  120Hz: modo encontrado nas informações do sistema"
+    else
+        echo "  120Hz: não confirmado pelas informações disponíveis"
+    fi
+
+    echo ""
+    echo "  ===== RECOMENDAÇÕES ====="
+
+    if [[ -n "$largura" && -n "$altura" && -n "$dpi" ]]; then
+        echo "  Tela: leitura de resolução e densidade concluída."
+    else
+        echo "  Tela: dados incompletos; preservar configurações originais."
+    fi
+
+    if [[ -n "$touch_axes" ]]; then
+        echo "  Entrada: eixos de toque encontrados."
+    else
+        echo "  Entrada: não foi possível confirmar os eixos."
+    fi
+
+    if [[ "$hz" =~ ^[Ss]$ ]]; then
+        if [[ "$refresh120" == "SIM" ]]; then
+            echo "  Perfil de tela: 120Hz identificado."
+        else
+            echo "  Perfil de tela: 120Hz solicitado, mas não confirmado."
+        fi
+    else
+        echo "  Perfil de tela: frequência original preservada."
+    fi
+
+    if [[ "$dns" =~ ^[Ss]$ ]]; then
+        echo "  DNS: não controla precisão física do touchscreen."
+        echo "  Nenhuma injeção ou alteração de DNS será executada."
+    else
+        echo "  DNS: sem alterações."
+    fi
+
+    echo ""
+    echo "  Análise concluída. FOV e X/Y são referências informativas."
+    echo "  Nenhum valor será injetado na mira ou no jogo."
+
+    echo ""
+    echo "  [3/3] Salvando perfil local..."
+
+    umask 077
+    profile="${TZK_HOME}/retinal_profile.tsv"
+    temp="${profile}.tmp.$$"
+
+    if ! {
+        printf 'campo	valor
+'
+        printf 'data	%s
+' "$(date '+%Y-%m-%d %H:%M:%S')"
+        printf 'modelo	%s
+' "${modelo:-indisponível}"
+        printf 'resolucao	%s
+' "${largura:-?}x${altura:-?}"
+        printf 'densidade_dpi	%s
+' "${dpi:-indisponível}"
+        printf 'aimfov_referencia	%s
+' "$fov"
+        printf 'x_referencia	%s
+' "$eixo_x"
+        printf 'y_referencia	%s
+' "$eixo_y"
+        printf '120hz_solicitado	%s
+' "$([[ "$hz" =~ ^[Ss]$ ]] && echo sim || echo nao)"
+        printf '120hz_identificado	%s
+' "$refresh120"
+        printf 'dns_solicitado	%s
+' "$([[ "$dns" =~ ^[Ss]$ ]] && echo sim || echo nao)"
+        printf 'touch_axes_detectados	%s
+' "$([[ -n "$touch_axes" ]] && echo sim || echo nao)"
+    } > "$temp"; then
+        rm -f "$temp"
+        echo "  [ERRO] Não foi possível gravar o perfil."
+        return 1
+    fi
+
+    chmod 600 "$temp"
+    mv -f "$temp" "$profile"
+
+    echo "  Perfil salvo em: $profile"
+    echo "  [OK] Retinal configurado."
 }
 
 rodar_m12_tela_x86() {
@@ -1443,7 +1619,7 @@ menu_principal_tzk() {
             8|08)  tzk_exigir_pareamento_adb && rodar_m08_sensibilidade_xy ;;
             9|09)  tzk_exigir_pareamento_adb && rodar_m09_dragsmith_tela ;;
             10)    tzk_exigir_pareamento_adb && rodar_m10_toque_240hz ;;
-            11)    tzk_exigir_pareamento_adb && rodar_m11_motor_ppi_guru ;;
+            11)    tzk_exigir_pareamento_adb && rodar_m11_configurar_retinal ;;
             12)    tzk_exigir_pareamento_adb && rodar_m12_tela_x86 ;;
             13)    tzk_exigir_pareamento_adb && rodar_m13_segredinho_bbs ;;
             14)    tzk_exigir_pareamento_adb && rodar_m14_controle_ram ;;
