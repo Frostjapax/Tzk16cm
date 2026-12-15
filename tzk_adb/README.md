@@ -80,3 +80,23 @@ O projeto não garante desbloqueio de recursos limitados pelo hardware ou pelo s
 <img src="https://capsule-render.vercel.app/api?type=rect&height=5&color=0:7E22CE,25:A855F7,50:EC4899,75:F59E0B,100:22C55E" width="100%" />
 
 </div>
+
+## Autenticacao TZK
+
+O inicializador `start.sh` apresenta os termos, solicita a permissao da sessao
+e valida ID, Nick e senha por meio de uma credencial assinada.
+
+O arquivo de credencial deve ser colocado em:
+
+`~/.config/tzk-adb/license.tzk`
+
+Solicite o arquivo ao administrador por canal privado. Nunca publique esse
+arquivo no GitHub.
+
+Para iniciar:
+
+```bash
+bash ~/tzk_adb/start.sh
+```
+
+A chave privada administrativa nao faz parte deste repositorio.
