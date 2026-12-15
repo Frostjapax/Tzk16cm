@@ -21,7 +21,7 @@ command -v pkg >/dev/null 2>&1 || {
 }
 
 pkg update -y
-pkg install -y bash android-tools coreutils grep sed gawk openssl
+pkg install -y bash android-tools coreutils grep sed gawk openssl termux-api
 
 for f in headtrick.sh start.sh auth_gate.sh install.sh; do
     bash -n "$ROOT/$f" || {

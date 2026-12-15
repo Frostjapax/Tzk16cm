@@ -1515,8 +1515,26 @@ tzk_headtrick_restaurar() {
     done < "$TZK_HEADTRICK_STATE"
     tzk_compat_badge "$ok" "$total"
     tzk_headtrick_log "RESTAURADO" "$ok/$total valores restaurados."
+    if (( total > 0 && ok == total )); then tzk_notificacao_desligar; fi
 }
 
+
+# Toda chamada externa de notificacao tem limite de tempo.
+tzk_notif_chamar() {
+    command -v timeout >/dev/null 2>&1 || return 125
+    timeout -k 2 "${TZK_NOTIF_TIMEOUT:-10}" "$@" </dev/null
+}
+
+# Status off; remove a notificacao somente se alguma foi enviada antes.
+tzk_notificacao_desligar() {
+    TZK_HEADTRICK_STATUS="off"
+    [[ -f "${TZK_HOME}/notificacao.enviada" ]] || return 0
+    if tzk_notif_chamar termux-notification-remove 27427 >/dev/null 2>&1; then
+        rm -f "${TZK_HOME}/notificacao.enviada"
+    else
+        echo "[INFO] Nao foi possivel remover a notificacao anterior."
+    fi
+}
 
 tzk_notificacao_configurar() {
     local escolha="" saida="" rc=1
@@ -1536,47 +1554,67 @@ tzk_notificacao_configurar() {
             echo "[INFO] Abrindo configuracoes de notificacoes..."
 
             if command -v am >/dev/null 2>&1; then
-                am start \
+                tzk_notif_chamar am start \
                     -a android.settings.APP_NOTIFICATION_SETTINGS \
                     --es android.provider.extra.APP_PACKAGE com.termux.api \
                     >/dev/null 2>&1 ||
-                am start \
+                tzk_notif_chamar am start \
                     -a android.settings.APPLICATION_DETAILS_SETTINGS \
                     -d package:com.termux.api \
                     >/dev/null 2>&1 ||
-                am start \
+                tzk_notif_chamar am start \
                     -a android.settings.APPLICATION_DETAILS_SETTINGS \
                     -d package:com.termux \
                     >/dev/null 2>&1 || true
             fi
 
             echo "[INFO] Habilite as notificacoes e volte ao Termux."
+            echo "[INFO] Se a tela aberta nao for do Termux:API, o app pode nao estar instalado."
             read -r -p "Pressione ENTER depois de voltar..." _ || return 0
 
+            TZK_HEADTRICK_STATUS="off"
             if ! command -v termux-notification >/dev/null 2>&1; then
-                TZK_HEADTRICK_STATUS="off"
-                echo "[ERRO] Termux:API nao esta disponivel."
+                echo "[ERRO] Comando ausente. Execute: pkg install termux-api"
                 return 1
             fi
 
-            saida="$(termux-notification \
+            rc=0
+            saida="$(tzk_notif_chamar termux-notification \
                 --id 27427 \
                 --title "TZK ADB" \
                 --content "headtrick: on" \
-                --ongoing 2>&1)"
-            rc=$?
+                --ongoing 2>&1)" || rc=$?
+            [[ "$saida" == *API_ERROR* ]] && (( rc == 0 )) && rc=1
 
-            if (( rc == 0 )); then
-                TZK_HEADTRICK_STATUS="on"
-                echo "[OK] Notificacao enviada."
-            else
-                TZK_HEADTRICK_STATUS="off"
-                echo "[ERRO] Falha ao enviar notificacao."
-                [[ -n "$saida" ]] && printf '%s\n' "$saida"
+            if (( rc != 0 )); then
+                if (( rc == 124 || rc == 137 )); then
+                    echo "[ERRO] Termux:API nao respondeu (app ausente, incompativel ou bloqueado)."
+                else
+                    echo "[ERRO] Falha ao enviar notificacao (codigo $rc)."
+                    [[ -n "$saida" ]] && printf '%s\n' "$saida"
+                fi
+                echo "  Instale o app Termux:API pela MESMA origem do Termux (F-Droid ou GitHub)"
+                echo "  e permita as notificacoes em Ajustes > Apps > Termux:API."
+                return 1
             fi
+
+            : > "${TZK_HOME}/notificacao.enviada"
+            # O Android pode descartar em silencio: so vale "on" se ela apareceu.
+            read -r -p "A notificacao apareceu na barra? [s/N]: " escolha || escolha=""
+            case "$escolha" in
+                s|S|sim|SIM)
+                    TZK_HEADTRICK_STATUS="on"
+                    echo "[OK] Notificacao enviada."
+                    ;;
+                *)
+                    tzk_notificacao_desligar
+                    echo "[INFO] Status off. Verifique a permissao de notificacoes do Termux:API."
+                    return 1
+                    ;;
+            esac
             ;;
         2)
-            TZK_HEADTRICK_STATUS="off"
+            tzk_notificacao_desligar
             echo "[INFO] Notificacoes desativadas."
             ;;
         *)
