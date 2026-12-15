@@ -335,9 +335,19 @@ tzk_adb_connected() {
     command -v adb >/dev/null 2>&1 && [[ "$(adb get-state 2>/dev/null || true)" == "device" ]]
 }
 
+tzk_modificacoes_permitidas() {
+    if [[ "${TZK_ALLOW_SYSTEM_MODS:-0}" == "1" ]]; then
+        return 0
+    fi
+    printf "\n  [BLOQUEADO] Esta sessao esta em modo somente leitura.\n"
+    printf "  Autorize modificacoes ao iniciar uma nova sessao para executar esta acao.\n"
+    return 1
+}
+
 tzk_run_cmd_checked() {
     local cmd="$1"
     [[ -z "$cmd" ]] && return 0
+    tzk_modificacoes_permitidas || return 126
     if tzk_adb_connected; then
         adb shell "$cmd" >/dev/null 2>&1
         return $?
@@ -500,6 +510,11 @@ tzk_run_batch() {
     local ok_cnt=0
     local idx=0
     echo ""
+    tzk_modificacoes_permitidas || {
+        tzk_compat_badge 0 "$total"
+        tzk_log "LOTE" "${titulo} (bloqueado - somente leitura)"
+        return 126
+    }
     if ! tzk_adb_connected; then
         tzk_compat_badge 0 "$total"
         tzk_log "LOTE" "${titulo} (0/${total} ok - ADB desconectado)"

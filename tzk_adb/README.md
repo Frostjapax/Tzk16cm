@@ -100,3 +100,17 @@ bash ~/tzk_adb/start.sh
 ```
 
 A chave privada administrativa nao faz parte deste repositorio.
+
+## Autenticacao e permissao da sessao
+
+O inicializador `start.sh` chama `auth_gate.sh`, exige aceite dos termos,
+solicita permissao de modificacoes para a sessao e valida uma credencial
+assinada com `auth_public.pem`.
+
+Coloque a licenca recebida privadamente em
+`~/.config/tzk-adb/license.tzk`. Nunca publique arquivos `.tzklic`, senhas
+ou chaves privadas.
+
+O modo somente leitura bloqueia os caminhos centrais de alteracao ADB do
+painel e permite consultas de diagnostico, incluindo leitura dos eixos de
+toque. Isso nao controla outros aplicativos ou comandos externos ao painel.
