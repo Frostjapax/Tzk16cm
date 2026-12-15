@@ -13,8 +13,18 @@ TMP_SIG=""
 tzk_notify_status() {
   local state="$1"
   command -v termux-notification >/dev/null 2>&1 || return 127
+
+  # A notificacao nao pode bloquear a abertura do painel.
+  if command -v timeout >/dev/null 2>&1; then
+    timeout 3s termux-notification --id "$NOTIFY_ID" --title "TZK ADB" \
+      --content "headtrick: ${state}" --ongoing </dev/null >/dev/null 2>&1
+    return $?
+  fi
+
+  # Fallback para ambientes sem timeout.
   termux-notification --id "$NOTIFY_ID" --title "TZK ADB" \
-    --content "headtrick: ${state}" --ongoing >/dev/null 2>&1
+    --content "headtrick: ${state}" --ongoing </dev/null >/dev/null 2>&1 &
+  return 0
 }
 
 tzk_cleanup() {

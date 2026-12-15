@@ -1,28 +1,62 @@
 #!/data/data/com.termux/files/usr/bin/bash
 set -Eeuo pipefail
+
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 DEST="$HOME/tzk_adb"
+BACKUP_DIR="$DEST/backups"
+STAMP="$(date +%Y%m%d-%H%M%S)"
+
+echo "===== TZK ADB | INSTALADOR ====="
+
+for f in headtrick.sh start.sh auth_gate.sh auth_public.pem TERMOS_DE_USO.md 02_VERSION; do
+    if [[ ! -s "$ROOT/$f" ]]; then
+        echo "[ERRO] Arquivo necessário ausente: $f"
+        exit 1
+    fi
+done
+
+command -v pkg >/dev/null 2>&1 || {
+    echo "[ERRO] Gerenciador de pacotes do Termux indisponível."
+    exit 1
+}
 
 pkg update -y
 pkg install -y bash android-tools coreutils grep sed gawk openssl
 
-bash -n "$ROOT/TZK_HEADTRICK.sh"
-bash -n "$ROOT/auth_gate.sh"
-bash -n "$ROOT/start.sh"
+for f in headtrick.sh start.sh auth_gate.sh install.sh; do
+    bash -n "$ROOT/$f" || {
+        echo "[ERRO] Sintaxe inválida: $f"
+        exit 1
+    }
+done
 
-mkdir -p "$DEST"/{config,logs,backups,docs,locales}
+mkdir -p "$DEST" "$BACKUP_DIR" \
+    "$DEST/config" "$DEST/logs" "$DEST/docs" "$DEST/locales"
 
-if [ -f "$DEST/TZK_HEADTRICK.sh" ]; then
-  cp -p "$DEST/TZK_HEADTRICK.sh" \
-    "$DEST/backups/TZK_HEADTRICK.sh.$(date +%Y%m%d-%H%M%S).bak"
-fi
+for f in headtrick.sh start.sh auth_gate.sh auth_public.pem TERMOS_DE_USO.md 02_VERSION; do
+    if [[ -e "$DEST/$f" ]]; then
+        cp -p "$DEST/$f" "$BACKUP_DIR/$f.$STAMP.bak"
+    fi
+done
 
-install -m 755 "$ROOT/TZK_HEADTRICK.sh" "$DEST/TZK_HEADTRICK.sh"
+install -m 755 "$ROOT/headtrick.sh" "$DEST/headtrick.sh"
 install -m 755 "$ROOT/start.sh" "$DEST/start.sh"
 install -m 755 "$ROOT/auth_gate.sh" "$DEST/auth_gate.sh"
 install -m 644 "$ROOT/auth_public.pem" "$DEST/auth_public.pem"
 install -m 644 "$ROOT/TERMOS_DE_USO.md" "$DEST/TERMOS_DE_USO.md"
-cp "$ROOT/02_VERSION" "$DEST/02_VERSION"
+install -m 644 "$ROOT/02_VERSION" "$DEST/02_VERSION"
 
-echo "[OK] TZK ADB instalado em $DEST"
-echo "Inicie com: bash $DEST/start.sh"
+for f in headtrick.sh start.sh auth_gate.sh; do
+    bash -n "$DEST/$f" || {
+        echo "[ERRO] Falha na validação de $f"
+        exit 1
+    }
+done
+
+echo
+echo "[OK] Instalação concluída."
+echo "[OK] Arquivo principal: headtrick.sh"
+echo "[OK] Autenticação preservada."
+echo "[OK] Backups preservados em: $BACKUP_DIR"
+echo
+echo "Inicialize com: bash ~/tzk_adb/start.sh"

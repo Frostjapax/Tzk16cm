@@ -1,47 +1,22 @@
-<div align="center">
+# TZK ADB — HEADTRICK
 
-<img src="https://readme-typing-svg.demolab.com?font=Fira+Code&weight=700&size=28&pause=1000&color=A855F7&center=true&vCenter=true&width=650&lines=TZK+ADB+V11.2;HEADTRICK+EDITION" alt="TZK ADB V11.2" />
-
-<img src="https://capsule-render.vercel.app/api?type=rect&height=5&color=0:7E22CE,25:A855F7,50:EC4899,75:F59E0B,100:22C55E" width="100%" />
-
-</div>
-
-# TZK ADB V11.2 HEADTRICK
-
-Esta pasta contém os arquivos de instalação, inicialização e o script principal do TZK ADB.
+Esta pasta contém o inicializador, a autenticação, o instalador e o painel principal.
 
 ## Arquivo principal
 
-`TZK_HEADTRICK.sh`
+`headtrick.sh`
 
-Contém o código principal integrado do projeto.
+O painel só é iniciado depois da validação realizada por `auth_gate.sh`.
 
 ## Instalação
 
-Instale o Git:
-
-```bash
-pkg update
-pkg install git -y
-```
-
-Clone o repositório:
-
-```bash
-git clone https://github.com/Frostjapax/Tzk16cm.git
-```
-
-Entre na pasta:
-
-```bash
-cd Tzk16cm/tzk_adb
-```
-
-Execute:
+Na pasta `Tzk16cm/tzk_adb`, execute:
 
 ```bash
 bash install.sh
 ```
+
+O instalador prepara os requisitos, cria backups dos arquivos que serão substituídos e instala o painel em `~/tzk_adb`.
 
 ## Inicialização
 
@@ -49,68 +24,26 @@ bash install.sh
 bash ~/tzk_adb/start.sh
 ```
 
-## Estrutura
+O inicializador apresenta os termos, solicita a autorização da sessão e valida a credencial assinada.
 
-| Arquivo ou pasta | Função |
-|---|---|
-| TZK_HEADTRICK.sh | Script principal integrado |
-| install.sh | Instalação do projeto |
-| start.sh | Inicialização do script |
-| 02_VERSION | Identificação da versão |
-| config/ | Arquivos auxiliares de configuração |
-| logs/ | Organização de registros |
-| backups/ | Cópias de segurança |
-| docs/ | Documentação |
-| locales/ | Materiais de idioma |
-
-As pastas auxiliares não representam módulos independentes do código principal.
-
-## Compatibilidade
-
-A disponibilidade das funções depende da versão do Android, do fabricante e das permissões ADB disponíveis.
-
-O projeto não garante desbloqueio de recursos limitados pelo hardware ou pelo sistema operacional.
-
-## Versão
-
-`v11.2.0-headtrick`
-
-<div align="center">
-
-<img src="https://capsule-render.vercel.app/api?type=rect&height=5&color=0:7E22CE,25:A855F7,50:EC4899,75:F59E0B,100:22C55E" width="100%" />
-
-</div>
-
-## Autenticacao TZK
-
-O inicializador `start.sh` apresenta os termos, solicita a permissao da sessao
-e valida ID, Nick e senha por meio de uma credencial assinada.
-
-O arquivo de credencial deve ser colocado em:
+A licença deve permanecer em:
 
 `~/.config/tzk-adb/license.tzk`
 
-Solicite o arquivo ao administrador por canal privado. Nunca publique esse
-arquivo no GitHub.
+Não publique licenças, senhas ou chaves privadas.
 
-Para iniciar:
+## Arquivos
 
-```bash
-bash ~/tzk_adb/start.sh
-```
+| Arquivo | Função |
+|---|---|
+| `headtrick.sh` | Painel principal |
+| `auth_gate.sh` | Termos, autenticação e autorização |
+| `start.sh` | Inicializador |
+| `install.sh` | Instalador |
+| `auth_public.pem` | Chave pública de validação |
+| `TERMOS_DE_USO.md` | Termos de uso |
+| `02_VERSION` | Identificação da versão |
 
-A chave privada administrativa nao faz parte deste repositorio.
+As notificações de status são opcionais. Uma falha ou demora do serviço de notificações não deve impedir a inicialização do painel.
 
-## Autenticacao e permissao da sessao
-
-O inicializador `start.sh` chama `auth_gate.sh`, exige aceite dos termos,
-solicita permissao de modificacoes para a sessao e valida uma credencial
-assinada com `auth_public.pem`.
-
-Coloque a licenca recebida privadamente em
-`~/.config/tzk-adb/license.tzk`. Nunca publique arquivos `.tzklic`, senhas
-ou chaves privadas.
-
-O modo somente leitura bloqueia os caminhos centrais de alteracao ADB do
-painel e permite consultas de diagnostico, incluindo leitura dos eixos de
-toque. Isso nao controla outros aplicativos ou comandos externos ao painel.
+O nome `headtrick.sh` é mantido como nome oficial do painel.

@@ -47,7 +47,7 @@ Tzk16cm/
 |
 |-- tzk_adb/
     |
-    |-- TZK_HEADTRICK.sh
+    |-- headtrick.sh
     |-- install.sh
     |-- start.sh
     |-- 02_VERSION
@@ -61,7 +61,7 @@ Tzk16cm/
     |-- README.md
 ```
 
-O arquivo `TZK_HEADTRICK.sh` mantém o código principal integrado. As pastas auxiliares organizam arquivos de suporte e documentação.
+O arquivo `headtrick.sh` mantém o código principal integrado. As pastas auxiliares organizam arquivos de suporte e documentação.
 
 ## Instalação pelo Termux
 
