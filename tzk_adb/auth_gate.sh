@@ -4,7 +4,32 @@ set -Eeuo pipefail
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 PUB="$ROOT/auth_public.pem"
 LICENSE="${TZK_LICENSE_FILE:-$HOME/.config/tzk-adb/license.tzk}"
-MAIN="$ROOT/TZK_HEADTRICK.sh"
+MAIN="$ROOT/headtrick.sh"
+NOTIFY_ID="27427"
+NOTIFY_ACTIVE=0
+TMP_PAYLOAD=""
+TMP_SIG=""
+
+tzk_notify_status() {
+  local state="$1"
+  command -v termux-notification >/dev/null 2>&1 || return 127
+  termux-notification --id "$NOTIFY_ID" --title "TZK ADB" \
+    --content "headtrick: ${state}" --ongoing >/dev/null 2>&1
+}
+
+tzk_cleanup() {
+  [[ -n "$TMP_PAYLOAD" ]] && rm -f "$TMP_PAYLOAD" || true
+  [[ -n "$TMP_SIG" ]] && rm -f "$TMP_SIG" || true
+  if [[ "$NOTIFY_ACTIVE" == 1 ]]; then
+    tzk_notify_status off || true
+  fi
+}
+trap tzk_cleanup EXIT
+
+if [[ ! -f "$ROOT/TERMOS_DE_USO.md" ]]; then
+  echo "[ERRO] Arquivo de termos ausente."
+  exit 1
+fi
 
 echo
 echo "=========================================="
@@ -43,7 +68,6 @@ command -v openssl >/dev/null 2>&1 || {
 
 TMP_PAYLOAD="$(mktemp)"
 TMP_SIG="$(mktemp)"
-trap 'rm -f "$TMP_PAYLOAD" "$TMP_SIG"' EXIT
 
 head -n 4 "$LICENSE" > "$TMP_PAYLOAD"
 SIGNATURE="$(sed -n 's/^SIGNATURE=//p' "$LICENSE")"
@@ -142,8 +166,24 @@ export -f adb
 export TZK_ALLOW_SYSTEM_MODS
 
 [ -f "$MAIN" ] || {
-  echo "[ERRO] Script principal ausente."
+  echo "[ERRO] Script principal ausente: $MAIN"
   exit 1
 }
 
-exec bash "$MAIN" "$@"
+if tzk_notify_status on; then
+  NOTIFY_ACTIVE=1
+else
+  echo "[INFO] Notificacoes indisponiveis; instale e configure o Termux:API para exibi-las."
+fi
+
+set +e
+export TZK_AUTH_OK=1
+bash "$MAIN" "$@"
+PANEL_STATUS=$?
+set -e
+
+if [[ "$NOTIFY_ACTIVE" == 1 ]]; then
+  tzk_notify_status off || echo "[INFO] Nao foi possivel atualizar a notificacao de encerramento."
+  NOTIFY_ACTIVE=0
+fi
+exit "$PANEL_STATUS"
