@@ -629,48 +629,33 @@ rodar_m04_massinha_ff() {
     tzk_aviso_efeito
     echo ""
     linha_borda "rounded" "$TZK_LARGURA_PAINEL"
-    printf "  %b%s — MODO GRÁFICO + DOWNSCALE + ANGLE%b\n" "$COR_DESTAQUE" "$(tr_msg "M04")" "$COR_RESET"
+    printf "  %b%s — PERFIL GRÁFICO SEM DOWNSCALER%b\n" "$COR_DESTAQUE" "$(tr_msg "M04")" "$COR_RESET"
     linha_borda "rounded" "$TZK_LARGURA_PAINEL"
-    printf "  %b[1]%b %b100%% Massinha Extrema (LOD 4 + Escala 0.45x + ANGLE)%b\n" "$COR_DESTAQUE" "$COR_RESET" "$COR_LETRA_OP" "$COR_RESET"
-    printf "  %b[2]%b %b50%%  Massinha Equilibrada (LOD 2 + Escala 0.65x + ANGLE)%b\n" "$COR_DESTAQUE" "$COR_RESET" "$COR_LETRA_OP" "$COR_RESET"
-    printf "  %b[3]%b %b20%%  Massinha Leve / Nítida (LOD 1 + Escala 0.80x + ANGLE)%b\n" "$COR_DESTAQUE" "$COR_RESET" "$COR_LETRA_OP" "$COR_RESET"
-    printf "  %b[4]%b %bRestaurar Gráfico Original (Escala 1.0)%b\n" "$COR_DESTAQUE" "$COR_RESET" "$COR_LETRA_OP" "$COR_RESET"
+    printf "  %b[1]%b %bMassinha intensa (LOD 4)%b\n" "$COR_DESTAQUE" "$COR_RESET" "$COR_LETRA_OP" "$COR_RESET"
+    printf "  %b[2]%b %bMassinha equilibrada (LOD 2)%b\n" "$COR_DESTAQUE" "$COR_RESET" "$COR_LETRA_OP" "$COR_RESET"
+    printf "  %b[3]%b %bMassinha leve (LOD 1)%b\n" "$COR_DESTAQUE" "$COR_RESET" "$COR_LETRA_OP" "$COR_RESET"
+    printf "  %b[4]%b %bRestaurar ajustes ANGLE deste módulo%b\n" "$COR_DESTAQUE" "$COR_RESET" "$COR_LETRA_OP" "$COR_RESET"
     printf "  %b[0]%b %bVoltar%b\n" "$COR_DESTAQUE" "$COR_RESET" "$COR_LETRA_OP" "$COR_RESET"
-    read -r -p "  Escolha o nível [0-4]: " c
+    read -r -p "  Escolha [0-4]: " c
 
-    local lod_val="forceTextureLodOffset4"
-    local scale_ratio="0.45"
-    local mode_label="100% Massinha Extrema"
-    local restore_mode="0"
-
+    local lod_val=""
     case "$c" in
-        1) lod_val="forceTextureLodOffset4"; scale_ratio="0.45"; mode_label="100% Massinha Extrema" ;;
-        2) lod_val="forceTextureLodOffset2"; scale_ratio="0.65"; mode_label="50% Massinha Equilibrada" ;;
-        3) lod_val="forceTextureLodOffset1"; scale_ratio="0.80"; mode_label="20% Massinha Leve" ;;
-        4) restore_mode="1"; mode_label="Restaurar Gráfico Original" ;;
+        1) lod_val="forceTextureLodOffset4" ;;
+        2) lod_val="forceTextureLodOffset2" ;;
+        3) lod_val="forceTextureLodOffset1" ;;
+        4)
+            local restore_cmds=(
+                "settings delete global angle_gl_driver_selection_pkgs"
+                "settings delete global angle_gl_driver_selection_values"
+                "settings put global angle_gl_driver_all_angle 0"
+                "setprop debug.angle.feature_overrides_enabled none"
+            )
+            tzk_run_batch "$(tr_msg "M04") (restaurar ANGLE)" "${restore_cmds[@]}"
+            return 0
+            ;;
         0) return 0 ;;
         *) tzk_err_faixa "0-4"; return 1 ;;
     esac
-
-    if [[ "$restore_mode" == "1" ]]; then
-        local restore_cmds=(
-            "settings delete global angle_gl_driver_selection_pkgs"
-            "settings delete global angle_gl_driver_selection_values"
-            "settings put global angle_gl_driver_all_angle 0"
-            "setprop debug.angle.feature_overrides_enabled none"
-            "device_config delete game_overlay com.dts.freefireth"
-            "device_config delete game_overlay com.dts.freefiremax"
-            "cmd game mode standard com.dts.freefireth"
-            "cmd game mode standard com.dts.freefiremax"
-            "cmd game reset com.dts.freefireth"
-            "cmd game reset com.dts.freefiremax"
-            "settings put global window_animation_scale 1.0"
-            "settings put global transition_animation_scale 1.0"
-            "settings put global animator_duration_scale 1.0"
-        )
-        tzk_run_batch "$(tr_msg "M04") (${mode_label})" "${restore_cmds[@]}"
-        return 0
-    fi
 
     local cmds=(
         "settings put global angle_gl_driver_selection_pkgs com.dts.freefireth,com.dts.freefiremax"
@@ -681,30 +666,9 @@ rodar_m04_massinha_ff() {
         "setprop debug.angle.backend vulkan"
         "setprop debug.angle.validation 0"
         "setprop debug.angle.overlay 0"
-        "settings put global updatable_driver_production_opt_in_apps com.dts.freefireth,com.dts.freefiremax"
-        "settings put global game_driver_opt_in_apps com.dts.freefireth,com.dts.freefiremax"
-        "device_config put game_overlay com.dts.freefireth mode=2,downscaleFactor=${scale_ratio},fps=120:mode=3,downscaleFactor=${scale_ratio},fps=120"
-        "device_config put game_overlay com.dts.freefiremax mode=2,downscaleFactor=${scale_ratio},fps=120:mode=3,downscaleFactor=${scale_ratio},fps=120"
-        "cmd game mode performance com.dts.freefireth"
-        "cmd game mode performance com.dts.freefiremax"
-        "cmd game set --mode 2 --downscale ${scale_ratio} --fps 120 com.dts.freefireth"
-        "cmd game set --mode 2 --downscale ${scale_ratio} --fps 120 com.dts.freefiremax"
-        "setprop debug.hwui.renderer skiagl"
-        "setprop debug.hwui.overdraw false"
-        "setprop debug.hwui.use_buffer_age true"
-        "setprop debug.hwui.skip_empty_damage true"
-        "setprop debug.sf.latch_unsignaled 1"
-        "setprop debug.sf.enable_gl_backpressure 0"
-        "setprop debug.egl.force_msaa 0"
-        "setprop debug.egl.force_fxaa 0"
-        "setprop persist.sys.ui.hw 1"
-        "settings put global window_animation_scale 0.5"
-        "settings put global transition_animation_scale 0.5"
-        "settings put global animator_duration_scale 0.5"
     )
-    tzk_run_batch "$(tr_msg "M04") (${mode_label})" "${cmds[@]}"
+    tzk_run_batch "$(tr_msg "M04") (LOD)" "${cmds[@]}"
 }
-
 rodar_m05_booster_fps() {
     tzk_aviso_efeito
     local cmds=(
@@ -762,16 +726,57 @@ rodar_m06_calibracao_toque() {
 }
 
 rodar_m07_resposta_toque() {
-    tzk_aviso_efeito
-    local cmds=(
-        "setprop debug.cpucore.max 1" "setprop debug.cpucore.min 0"
-        "setprop persist.sys.cpu.boost 1" "setprop sys.use_fifo_priority 1" "setprop persist.sys.perf.profile 1"
-        "setprop vendor.perf.profile 1" "setprop vendor.power.profile performance" 
-        
-    )
-    tzk_run_batch "$(tr_msg "M07")" "${cmds[@]}"
-}
+    while true; do
+        echo ""
+        linha_borda "rounded" "$TZK_LARGURA_PAINEL"
+        printf "  %bAIM RESPONSE — DIAGNÓSTICO DE TOQUE%b\n" "$COR_DESTAQUE" "$COR_RESET"
+        linha_borda "rounded" "$TZK_LARGURA_PAINEL"
+        printf "  %b[1]%b %bLer características do touch (X/Y, tela e taxa exposta)%b\n" "$COR_DESTAQUE" "$COR_RESET" "$COR_LETRA_OP" "$COR_RESET"
+        printf "  %b[2]%b %bFOV de referência (1-100)%b\n" "$COR_DESTAQUE" "$COR_RESET" "$COR_LETRA_OP" "$COR_RESET"
+        printf "  %b[0]%b %bVoltar%b\n" "$COR_DESTAQUE" "$COR_RESET" "$COR_LETRA_OP" "$COR_RESET"
+        read -r -p "  Escolha [0-2]: " aim_op
 
+        case "$aim_op" in
+            1)
+                tzk_exigir_pareamento_adb || return 1
+                local resolution density axes display_info
+                resolution="$(tzk_run_cmd_out 'wm size' | tr '\n' ' ')"
+                density="$(tzk_run_cmd_out 'wm density' | tr '\n' ' ')"
+                axes="$(tzk_run_cmd_out "getevent -lp 2>/dev/null | grep -iE 'name:|ABS_MT_POSITION_X|ABS_MT_POSITION_Y|ABS_X|ABS_Y|ABS_MT_TRACKING_ID' | head -n 24" || true)"
+                display_info="$(tzk_run_cmd_out "dumpsys display | grep -iE 'refreshRate|active mode' | head -n 6" || true)"
+
+                echo ""
+                printf "  Resolução: %s\n" "${resolution:-N/D}"
+                printf "  Densidade: %s\n" "${density:-N/D}"
+                printf "  Tela/Hz: %s\n" "${display_info:-N/D}"
+
+                echo "  Eixos e capacidades touch X/Y:"
+                printf "%s\n" "${axes:-Dados não expostos pelo Android}"
+
+                echo "  A leitura depende das permissões e do fabricante."
+                echo "  Velocidade real do dedo e trajetória diagonal não são"
+                echo "  disponibilizadas universalmente pelo ADB."
+                ;;
+            2)
+                read -r -p "  FOV de referência [1-100]: " fov_ref
+                if [[ ! "$fov_ref" =~ ^([1-9]|[1-9][0-9]|100)$ ]]; then
+                    echo "  [!] Informe um número inteiro entre 1 e 100."
+                    continue
+                fi
+
+                printf "  FOV de referência selecionado: %s/100\n" "$fov_ref"
+                echo "  Valor informativo; não altera o FOV nem a sensibilidade do jogo."
+                echo "  Não existe um valor ideal universal calculável apenas"
+                echo "  pela resolução ou pelas informações de toque do Android."
+                ;;
+            0) return 0 ;;
+            *) tzk_err_faixa "0-2" ;;
+        esac
+
+        echo ""
+        read -r -p "  Pressione ENTER para continuar..." _ || return 0
+    done
+}
 rodar_m08_sensibilidade_xy() {
     tzk_aviso_efeito
     read -r -p "Precision (s/n): " resp_precision
