@@ -5,34 +5,12 @@ ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 PUB="$ROOT/auth_public.pem"
 LICENSE="${TZK_LICENSE_FILE:-$HOME/.config/tzk-adb/license.tzk}"
 MAIN="$ROOT/headtrick.sh"
-NOTIFY_ID="27427"
-NOTIFY_ACTIVE=0
 TMP_PAYLOAD=""
 TMP_SIG=""
-
-tzk_notify_status() {
-  local state="$1"
-  command -v termux-notification >/dev/null 2>&1 || return 127
-
-  # A notificacao nao pode bloquear a abertura do painel.
-  if command -v timeout >/dev/null 2>&1; then
-    timeout 3s termux-notification --id "$NOTIFY_ID" --title "TZK ADB" \
-      --content "headtrick: ${state}" --ongoing </dev/null >/dev/null 2>&1
-    return $?
-  fi
-
-  # Fallback para ambientes sem timeout.
-  termux-notification --id "$NOTIFY_ID" --title "TZK ADB" \
-    --content "headtrick: ${state}" --ongoing </dev/null >/dev/null 2>&1 &
-  return 0
-}
 
 tzk_cleanup() {
   [[ -n "$TMP_PAYLOAD" ]] && rm -f "$TMP_PAYLOAD" || true
   [[ -n "$TMP_SIG" ]] && rm -f "$TMP_SIG" || true
-  if [[ "$NOTIFY_ACTIVE" == 1 ]]; then
-    tzk_notify_status off || true
-  fi
 }
 trap tzk_cleanup EXIT
 
@@ -187,8 +165,4 @@ bash "$MAIN" "$@"
 PANEL_STATUS=$?
 set -e
 
-if [[ "$NOTIFY_ACTIVE" == 1 ]]; then
-  tzk_notify_status off || echo "[INFO] Nao foi possivel atualizar a notificacao de encerramento."
-  NOTIFY_ACTIVE=0
-fi
 exit "$PANEL_STATUS"
