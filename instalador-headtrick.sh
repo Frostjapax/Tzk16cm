@@ -53,4 +53,12 @@ echo "[INFO] Iniciando instalação..."
 
 bash "$ROOT/install.sh"
 
-echo "[OK] Processo de instalação concluído."
+echo "[OK] Instalação concluída."
+echo "[INFO] Abrindo Headtrick..."
+
+if [ ! -f "$HOME/tzk_adb/start.sh" ]; then
+    echo "[ERRO] start.sh não encontrado."
+    exit 1
+fi
+
+exec bash "$HOME/tzk_adb/start.sh"
