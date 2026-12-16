@@ -418,70 +418,107 @@ tzk_leitura_silenciosa_pos_pareio() {
     tzk_log "SILENT_READ" "modelo=${TZK_MODELO} sdk=${TZK_DEV_SDK} res=${TZK_DEV_RES} dpi=${TZK_DEV_DPI}"
 }
 
+tzk_preparar_adb() {
+    if command -v adb >/dev/null 2>&1 && adb version >/dev/null 2>&1; then
+        return 0
+    fi
+
+    printf "  %b[*] Reparando ADB e bibliotecas do Termux...%b
+" "$COR_LETRA_OP" "$COR_RESET"
+
+    if ! command -v pkg >/dev/null 2>&1; then
+        printf "  [38;5;196m[!] [0mGerenciador de pacotes indisponível.
+"
+        return 1
+    fi
+
+    pkg update -y || return 1
+    apt-get install --reinstall -y android-tools libprotobuf || return 1
+    hash -r
+
+    if ! command -v adb >/dev/null 2>&1 || ! adb version; then
+        printf "  [38;5;196m[!] [0mADB continua indisponível.
+"
+        return 1
+    fi
+
+    printf "  [38;5;48m[✓] [0mADB e bibliotecas validados.
+"
+    return 0
+}
+
 tzk_parear_e_ler_adb() {
     echo ""
     linha_borda "rounded" "$TZK_LARGURA_PAINEL"
-    printf "  %bPAREAMENTO AUTOMÁTICO ADB + LEITURA SILENCIOSA%b\n" "$COR_DESTAQUE" "$COR_RESET"
+    printf "  %bPAREAMENTO AUTOMÁTICO ADB + LEITURA SILENCIOSA%b
+" "$COR_DESTAQUE" "$COR_RESET"
     linha_borda "rounded" "$TZK_LARGURA_PAINEL"
 
-    if tzk_adb_connected; then
-        printf "  \033[38;5;48m[✓]\033[0m Dispositivo já pareado e conectado via ADB.\n"
-        tzk_leitura_silenciosa_pos_pareio
-        return 0
-    fi
-
-    if ! command -v adb >/dev/null 2>&1; then
-        printf "  %badb não encontrado, redirecionar para pareamento de adb%b\n" "$COR_DESTAQUE" "$COR_RESET"
-        printf "  %b[*] Instalando android-tools automaticamente...%b\n" "$COR_LETRA_OP" "$COR_RESET"
-        if command -v pkg >/dev/null 2>&1; then
-            pkg install -y android-tools >/dev/null 2>&1 || true
-        elif command -v apt-get >/dev/null 2>&1; then
-            apt-get update -qq >/dev/null 2>&1 && apt-get install -y -qq android-tools-adb >/dev/null 2>&1 || true
-        fi
-        if command -v adb >/dev/null 2>&1; then
-            printf "  \033[38;5;48m[✓]\033[0m android-tools instalado! Redirecionando para pareamento de ADB...\n"
-        else
-            printf "  \033[38;5;214m[!]\033[0m Instalação automática indisponível neste ambiente; seguindo para pareamento de ADB...\n"
-        fi
-    fi
-
-    printf "  %bPareamento obrigatório para liberar todas as funções do painel.%b\n" "$COR_LETRA_OP" "$COR_RESET"
-    read -r -p "  IP:PORTA de pareamento (ex: 127.0.0.1:37123): " pair_addr
-    read -r -p "  Código de pareamento (6 dígitos): " pair_code
-    read -r -p "  PORTA de conexão [Enter = 5555; em 'Depuração sem fio' use a porta exibida no aparelho]: " conn_port
-    conn_port="${conn_port:-5555}"
-
-    local host_ip="${pair_addr%%:*}"
-    [[ -z "$host_ip" ]] && host_ip="127.0.0.1"
-
-    printf "  %b[*] Pareando e conectando via ADB...%b\n" "$COR_LETRA_OP" "$COR_RESET"
-    if [[ -n "$pair_addr" && -n "$pair_code" ]]; then
-        local pair_out=""
-        if pair_out="$(adb pair "$pair_addr" "$pair_code" 2>&1)"; then
-            printf "  \033[38;5;48m[✓]\033[0m Pareamento aceito pelo aparelho.\n"
-        else
-            printf "  \033[38;5;196m[!]\033[0m adb pair falhou: %s\n" "$pair_out"
-        fi
-    fi
-
-    adb connect "${host_ip}:${conn_port}" >/dev/null 2>&1 || true
-    if ! tzk_adb_connected; then
-        local p
-        for p in 5555 4444 37099 42105; do
-            adb connect "${host_ip}:${p}" >/dev/null 2>&1 || true
-            tzk_adb_connected && break
-        done
-    fi
-
-    if tzk_adb_connected; then
-        printf "  \033[38;5;48m[✓]\033[0m Pareado com sucesso! Lendo dispositivo e limpando logs em silêncio...\n"
-        tzk_leitura_silenciosa_pos_pareio
-        printf "  \033[38;5;48m[✓]\033[0m %s | %s (%s dpi) pronto.\n" "$TZK_MODELO" "${TZK_DEV_RES:-nativa}" "${TZK_DEV_DPI:-padrão}"
-        return 0
-    else
-        printf "  \033[38;5;196m[✗]\033[0m Pareamento não concluído. Todas as opções exigem ADB pareado.\n"
+    if ! tzk_preparar_adb; then
+        printf "  [38;5;196m[✗] [0mNão foi possível iniciar o ADB.
+"
         return 1
     fi
+
+    if tzk_adb_connected; then
+        printf "  [38;5;48m[✓] [0mDispositivo já pareado e conectado via ADB.
+"
+        tzk_leitura_silenciosa_pos_pareio
+        return 0
+    fi
+
+    printf "  %bPareamento obrigatório para liberar todas as funções do painel.%b
+" "$COR_LETRA_OP" "$COR_RESET"
+    read -r -p "  IP:PORTA de pareamento: " pair_addr
+    read -r -p "  Código de pareamento (6 dígitos): " pair_code
+    read -r -p "  PORTA de conexão: " conn_port
+
+    conn_port="${conn_port:-5555}"
+    local host_ip="${pair_addr%%:*}"
+
+    if [[ -z "$host_ip" || ! "$pair_addr" =~ ^[^:]+:[0-9]+$ || ! "$pair_code" =~ ^[0-9]{6}$ ]]; then
+        printf "  [38;5;196m[!] [0mEndereço ou código inválido.
+"
+        return 1
+    fi
+
+    if [[ ! "$conn_port" =~ ^[0-9]+$ ]] || (( conn_port < 1 || conn_port > 65535 )); then
+        printf "  [38;5;196m[!] [0mPorta de conexão inválida.
+"
+        return 1
+    fi
+
+    printf "  %b[*] Pareando e conectando via ADB...%b
+" "$COR_LETRA_OP" "$COR_RESET"
+
+    local pair_out=""
+    if ! pair_out="$(adb pair "$pair_addr" "$pair_code" 2>&1)"; then
+        printf "  [38;5;196m[!] [0madb pair falhou: %s
+" "$pair_out"
+        return 1
+    fi
+
+    printf "  [38;5;48m[✓] [0mPareamento aceito pelo aparelho.
+"
+
+    if ! adb connect "${host_ip}:${conn_port}"; then
+        printf "  [38;5;196m[!] [0mFalha na conexão. Confira a porta exibida em Depuração sem fio.
+"
+        return 1
+    fi
+
+    if tzk_adb_connected; then
+        printf "  [38;5;48m[✓] [0mPareado com sucesso! Lendo dispositivo...
+"
+        tzk_leitura_silenciosa_pos_pareio
+        printf "  [38;5;48m[✓] [0m%s | %s (%s dpi) pronto.
+" "$TZK_MODELO" "${TZK_DEV_RES:-nativa}" "${TZK_DEV_DPI:-padrão}"
+        return 0
+    fi
+
+    printf "  [38;5;196m[✗] [0mPareamento não concluído. Confirme a autorização no aparelho.
+"
+    return 1
 }
 
 tzk_exigir_pareamento_adb() {
