@@ -1,6 +1,8 @@
 #!/data/data/com.termux/files/usr/bin/bash
 set -Eeuo pipefail
 
+echo "Executando seu headtrick randola"
+
 REPO_ZIP="https://github.com/Frostjapax/Tzk16cm/archive/refs/heads/main.zip"
 TMP="$HOME/.headtrick-install"
 
@@ -52,6 +54,30 @@ echo "[INFO] Arquivos conferidos."
 echo "[INFO] Iniciando instalação..."
 
 bash "$ROOT/install.sh"
+
+LICENSE_DIR="$HOME/.config/tzk-adb"
+LICENSE_DEST="$LICENSE_DIR/license.tzk"
+DOWNLOADS="$HOME/storage/downloads"
+
+mkdir -p "$LICENSE_DIR"
+
+if [ ! -s "$LICENSE_DEST" ]; then
+    if [ ! -d "$DOWNLOADS" ] && command -v termux-setup-storage >/dev/null 2>&1; then
+        termux-setup-storage
+    fi
+
+    shopt -s nullglob
+    LICENSE_FILES=("$DOWNLOADS"/*.tzklic)
+    shopt -u nullglob
+
+    if [ "${#LICENSE_FILES[@]}" -eq 1 ]; then
+        install -m 600 "${LICENSE_FILES[0]}" "$LICENSE_DEST"
+        echo "[OK] Licença localizada e configurada."
+    elif [ "${#LICENSE_FILES[@]}" -gt 1 ]; then
+        echo "[ERRO] Mais de uma licença encontrada em Downloads. Deixe somente a licença deste usuário."
+        exit 1
+    fi
+fi
 
 echo "[OK] Instalação concluída."
 echo "[INFO] Abrindo Headtrick..."
