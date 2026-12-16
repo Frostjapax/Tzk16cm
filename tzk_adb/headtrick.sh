@@ -447,77 +447,108 @@ tzk_preparar_adb() {
     return 0
 }
 
+tzk_adb_mdns_endpoint() {
+    local service="$1"
+    adb mdns services 2>/dev/null | awk -v svc="$service" '
+        index($0, svc) {
+            for (i = 1; i <= NF; i++) {
+                if ($i ~ /:[0-9]+$/) {
+                    print $i
+                    exit
+                }
+            }
+        }
+    '
+}
+
 tzk_parear_e_ler_adb() {
     echo ""
     linha_borda "rounded" "$TZK_LARGURA_PAINEL"
-    printf "  %bPAREAMENTO AUTOMÁTICO ADB + LEITURA SILENCIOSA%b
-" "$COR_DESTAQUE" "$COR_RESET"
+    printf "  %bPAREAMENTO AUTOMÁTICO ADB + LEITURA SILENCIOSA%b\n" "$COR_DESTAQUE" "$COR_RESET"
     linha_borda "rounded" "$TZK_LARGURA_PAINEL"
 
-    if ! tzk_preparar_adb; then
-        printf "  [38;5;196m[✗] [0mNão foi possível iniciar o ADB.
-"
-        return 1
-    fi
+    tzk_preparar_adb || return 1
 
     if tzk_adb_connected; then
-        printf "  [38;5;48m[✓] [0mDispositivo já pareado e conectado via ADB.
-"
+        printf "  \033[38;5;48m[✓] \033[0mDispositivo já conectado via ADB.\n"
         tzk_leitura_silenciosa_pos_pareio
         return 0
     fi
 
-    printf "  %bPareamento obrigatório para liberar todas as funções do painel.%b
-" "$COR_LETRA_OP" "$COR_RESET"
-    read -r -p "  IP:PORTA de pareamento: " pair_addr
-    read -r -p "  Código de pareamento (6 dígitos): " pair_code
-    read -r -p "  PORTA de conexão: " conn_port
+    local pair_addr="" connect_addr="" pair_code=""
+    local pair_out="" connect_out="" pair_host=""
 
-    conn_port="${conn_port:-5555}"
-    local host_ip="${pair_addr%%:*}"
+    printf "  %b[*] Procurando dispositivos na Depuração sem fio...%b\n" "$COR_LETRA_OP" "$COR_RESET"
 
-    if [[ -z "$host_ip" || ! "$pair_addr" =~ ^[^:]+:[0-9]+$ || ! "$pair_code" =~ ^[0-9]{6}$ ]]; then
-        printf "  [38;5;196m[!] [0mEndereço ou código inválido.
-"
+    connect_addr="$(tzk_adb_mdns_endpoint "_adb-tls-connect._tcp")"
+
+    if [[ -n "$connect_addr" ]]; then
+        connect_out="$(adb connect "$connect_addr" 2>&1 || true)"
+        if tzk_adb_connected; then
+            printf "  \033[38;5;48m[✓] \033[0mDispositivo autorizado reconectado.\n"
+            tzk_leitura_silenciosa_pos_pareio
+            return 0
+        fi
+    fi
+
+    pair_addr="$(tzk_adb_mdns_endpoint "_adb-tls-pairing._tcp")"
+    connect_addr="$(tzk_adb_mdns_endpoint "_adb-tls-connect._tcp")"
+
+    if [[ -z "$pair_addr" ]]; then
+        printf "  [i] Serviço de pareamento não localizado automaticamente.\n"
+        read -r -p "  IP:PORTA de pareamento: " pair_addr || return 1
+    else
+        printf "  [OK] Pareamento localizado: %s\n" "$pair_addr"
+    fi
+
+    pair_host="${pair_addr%:*}"
+
+    if [[ -z "$connect_addr" ]]; then
+        read -r -p "  Porta de conexão exibida em Depuração sem fio: " connect_port || return 1
+        if [[ "$connect_port" =~ ^[0-9]+$ ]] && (( connect_port >= 1 && connect_port <= 65535 )); then
+            connect_addr="${pair_host}:${connect_port}"
+        else
+            printf "  \033[38;5;196m[!] \033[0mPorta inválida.\n"
+            return 1
+        fi
+    else
+        printf "  [OK] Conexão localizada: %s\n" "$connect_addr"
+    fi
+
+    if [[ ! "$pair_addr" =~ ^[^:]+:[0-9]+$ || ! "$connect_addr" =~ ^[^:]+:[0-9]+$ ]]; then
+        printf "  \033[38;5;196m[!] \033[0mEndereço ou porta inválidos.\n"
         return 1
     fi
 
-    if [[ ! "$conn_port" =~ ^[0-9]+$ ]] || (( conn_port < 1 || conn_port > 65535 )); then
-        printf "  [38;5;196m[!] [0mPorta de conexão inválida.
-"
+    read -r -p "  Código de pareamento (6 dígitos): " pair_code || return 1
+
+    if [[ ! "$pair_code" =~ ^[0-9]{6}$ ]]; then
+        printf "  \033[38;5;196m[!] \033[0mCódigo inválido.\n"
         return 1
     fi
 
-    printf "  %b[*] Pareando e conectando via ADB...%b
-" "$COR_LETRA_OP" "$COR_RESET"
+    printf "  %b[*] Solicitando pareamento ao Android...%b\n" "$COR_LETRA_OP" "$COR_RESET"
 
-    local pair_out=""
     if ! pair_out="$(adb pair "$pair_addr" "$pair_code" 2>&1)"; then
-        printf "  [38;5;196m[!] [0madb pair falhou: %s
-" "$pair_out"
+        printf "  \033[38;5;196m[!] \033[0mFalha no pareamento: %s\n" "$pair_out"
         return 1
     fi
 
-    printf "  [38;5;48m[✓] [0mPareamento aceito pelo aparelho.
-"
+    printf "  \033[38;5;48m[✓] \033[0mPareamento aceito pelo Android.\n"
 
-    if ! adb connect "${host_ip}:${conn_port}"; then
-        printf "  [38;5;196m[!] [0mFalha na conexão. Confira a porta exibida em Depuração sem fio.
-"
+    if ! connect_out="$(adb connect "$connect_addr" 2>&1)"; then
+        printf "  \033[38;5;196m[!] \033[0mFalha na conexão: %s\n" "$connect_out"
         return 1
     fi
 
     if tzk_adb_connected; then
-        printf "  [38;5;48m[✓] [0mPareado com sucesso! Lendo dispositivo...
-"
+        printf "  \033[38;5;48m[✓] \033[0mConexão estabelecida.\n"
         tzk_leitura_silenciosa_pos_pareio
-        printf "  [38;5;48m[✓] [0m%s | %s (%s dpi) pronto.
-" "$TZK_MODELO" "${TZK_DEV_RES:-nativa}" "${TZK_DEV_DPI:-padrão}"
+        printf "  \033[38;5;48m[✓] \033[0m%s | %s (%s dpi) pronto.\n" "$TZK_MODELO" "${TZK_DEV_RES:-nativa}" "${TZK_DEV_DPI:-padrão}"
         return 0
     fi
 
-    printf "  [38;5;196m[✗] [0mPareamento não concluído. Confirme a autorização no aparelho.
-"
+    printf "  \033[38;5;196m[✗] \033[0mADB não confirmou a conexão. Confira a autorização no Android.\n"
     return 1
 }
 
