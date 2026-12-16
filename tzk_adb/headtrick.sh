@@ -354,8 +354,37 @@ tzk_spinner_step() {
     printf "\r  %b[%s%s]%b %3d%%  %b%s%b" "$COR_DESTAQUE" "$bar_fill" "$bar_emp" "$COR_RESET" "$pct" "$COR_LETRA_OP" "$msg" "$COR_RESET"
 }
 
+tzk_adb_select_device() {
+    local devices preferred count
+
+    devices="$(adb devices 2>/dev/null | awk 'NR > 1 && $2 == "device" {print $1}')"
+
+    if [[ -n "${ANDROID_SERIAL:-}" ]] &&
+       printf '%s\n' "$devices" | grep -Fxq "$ANDROID_SERIAL"; then
+        return 0
+    fi
+
+    preferred="$(printf '%s\n' "$devices" |
+        awk '/^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+:[0-9]+$/ {print; exit}')"
+
+    if [[ -z "$preferred" ]]; then
+        count="$(printf '%s\n' "$devices" | sed '/^$/d' | wc -l)"
+        if [[ "$count" -eq 1 ]]; then
+            preferred="$devices"
+        else
+            unset ANDROID_SERIAL
+            return 1
+        fi
+    fi
+
+    export ANDROID_SERIAL="$preferred"
+    return 0
+}
+
 tzk_adb_connected() {
-    command -v adb >/dev/null 2>&1 && [[ "$(adb get-state 2>/dev/null || true)" == "device" ]]
+    command -v adb >/dev/null 2>&1 || return 1
+    tzk_adb_select_device || return 1
+    [[ "$(adb get-state 2>/dev/null || true)" == "device" ]]
 }
 
 tzk_modificacoes_permitidas() {
